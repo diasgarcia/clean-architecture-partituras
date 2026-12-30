@@ -12,10 +12,11 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PaginatedResult } from '../../entities/pagination';
 import type { PartiturasAdapterController } from '../../interface-adapters/controllers/partituras.adapter-controller';
 import type { PartituraViewModel } from '../../interface-adapters/presenters/partitura.presenter';
+import { PaginationQueryRequest } from './dto/pagination.query';
 import { SavePartituraRequest } from './dto/partitura.request';
 
 export const PARTITURAS_ADAPTER_CONTROLLER = Symbol(
@@ -34,19 +35,14 @@ export class PartiturasHttpController {
   @ApiOperation({
     summary: 'Lista partituras (completo ou paginado com ?page=0)',
   })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'size', required: false, type: Number })
-  @ApiQuery({ name: 'busca', required: false, type: String })
   listar(
-    @Query('page') page?: string,
-    @Query('size') size?: string,
-    @Query('busca') busca?: string,
+    @Query() query: PaginationQueryRequest,
   ): Promise<PartituraViewModel[] | PaginatedResult<PartituraViewModel>> {
-    if (page !== undefined) {
+    if (query.page !== undefined) {
       return this.adapter.listarPaginado({
-        page: Number(page),
-        size: size !== undefined ? Number(size) : 5,
-        busca: busca ?? '',
+        page: query.page,
+        size: query.size ?? 5,
+        busca: query.busca ?? '',
       });
     }
     return this.adapter.listar();

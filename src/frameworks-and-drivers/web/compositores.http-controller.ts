@@ -12,11 +12,12 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PaginatedResult } from '../../entities/pagination';
 import type { CompositoresAdapterController } from '../../interface-adapters/controllers/compositores.adapter-controller';
 import type { CompositorViewModel } from '../../interface-adapters/presenters/compositor.presenter';
 import { SaveCompositorRequest } from './dto/compositor.request';
+import { PaginationQueryRequest } from './dto/pagination.query';
 
 export const COMPOSITORES_ADAPTER_CONTROLLER = Symbol(
   'COMPOSITORES_ADAPTER_CONTROLLER',
@@ -34,19 +35,14 @@ export class CompositoresHttpController {
   @ApiOperation({
     summary: 'Lista compositores (completo ou paginado com ?page=0)',
   })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'size', required: false, type: Number })
-  @ApiQuery({ name: 'busca', required: false, type: String })
   listar(
-    @Query('page') page?: string,
-    @Query('size') size?: string,
-    @Query('busca') busca?: string,
+    @Query() query: PaginationQueryRequest,
   ): Promise<CompositorViewModel[] | PaginatedResult<CompositorViewModel>> {
-    if (page !== undefined) {
+    if (query.page !== undefined) {
       return this.adapter.listarPaginado({
-        page: Number(page),
-        size: size !== undefined ? Number(size) : 5,
-        busca: busca ?? '',
+        page: query.page,
+        size: query.size ?? 5,
+        busca: query.busca ?? '',
       });
     }
     return this.adapter.listar();

@@ -12,13 +12,14 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { PaginatedResult } from '../../entities/pagination';
 import type { SessoesEstudoAdapterController } from '../../interface-adapters/controllers/sessoes-estudo.adapter-controller';
 import type {
   SessaoEstudoViewModel,
   TotalMinutosViewModel,
 } from '../../interface-adapters/presenters/sessao-estudo.presenter';
+import { PaginationQueryRequest } from './dto/pagination.query';
 import { SaveSessaoEstudoRequest } from './dto/sessao-estudo.request';
 
 export const SESSOES_ESTUDO_ADAPTER_CONTROLLER = Symbol(
@@ -37,21 +38,16 @@ export class SessoesEstudoHttpController {
   @ApiOperation({
     summary: 'Lista sessões de estudo (completo ou paginado com ?page=0)',
   })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  @ApiQuery({ name: 'size', required: false, type: Number })
-  @ApiQuery({ name: 'busca', required: false, type: String })
   listar(
-    @Query('page') page?: string,
-    @Query('size') size?: string,
-    @Query('busca') busca?: string,
+    @Query() query: PaginationQueryRequest,
   ): Promise<
     SessaoEstudoViewModel[] | PaginatedResult<SessaoEstudoViewModel>
   > {
-    if (page !== undefined) {
+    if (query.page !== undefined) {
       return this.adapter.listarPaginado({
-        page: Number(page),
-        size: size !== undefined ? Number(size) : 5,
-        busca: busca ?? '',
+        page: query.page,
+        size: query.size ?? 5,
+        busca: query.busca ?? '',
       });
     }
     return this.adapter.listar();
