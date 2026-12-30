@@ -1,9 +1,6 @@
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PartituraOutput,
-  toPartituraOutput,
-} from '../ports/partitura.output';
+import type { PartituraOutput } from '../ports/partitura.output';
 
 export const LISTAR_PARTITURAS_INPUT_BOUNDARY = Symbol(
   'LISTAR_PARTITURAS_INPUT_BOUNDARY',
@@ -22,6 +19,6 @@ export class ListarPartiturasInteractor
     outputBoundary: OutputBoundary<PartituraOutput[]>,
   ): Promise<void> {
     const partituras = await this.partituraGateway.listar();
-    outputBoundary.present(partituras.map((item) => toPartituraOutput(item)));
+    outputBoundary.present(partituras);
   }
 }

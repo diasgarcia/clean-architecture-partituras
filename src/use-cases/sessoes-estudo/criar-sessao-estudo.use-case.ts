@@ -3,10 +3,7 @@ import { SessaoEstudo } from '../../entities/sessao-estudo';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { SessaoEstudoGateway } from '../gateways/sessao-estudo.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type SessaoEstudoOutput,
-  toSessaoEstudoOutput,
-} from '../ports/sessao-estudo.output';
+import type { SessaoEstudoOutput } from '../ports/sessao-estudo.output';
 
 export interface CriarSessaoEstudoInput {
   partituraId: number;
@@ -53,6 +50,6 @@ export class CriarSessaoEstudoInteractor
     });
 
     const salva = await this.sessaoGateway.salvar(sessao);
-    outputBoundary.present(toSessaoEstudoOutput(salva));
+    outputBoundary.present(salva);
   }
 }

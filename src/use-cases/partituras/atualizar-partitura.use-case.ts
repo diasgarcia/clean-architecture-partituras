@@ -3,10 +3,7 @@ import { EntityNotFoundError } from '../../entities/errors';
 import type { CompositorGateway } from '../gateways/compositor.gateway';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PartituraOutput,
-  toPartituraOutput,
-} from '../ports/partitura.output';
+import type { PartituraOutput } from '../ports/partitura.output';
 
 export interface AtualizarPartituraInput {
   id: number;
@@ -63,6 +60,6 @@ export class AtualizarPartituraInteractor
     });
 
     const atualizada = await this.partituraGateway.salvar(partitura);
-    outputBoundary.present(toPartituraOutput(atualizada));
+    outputBoundary.present(atualizada);
   }
 }

@@ -4,10 +4,7 @@ import { Partitura } from '../../entities/partitura';
 import type { CompositorGateway } from '../gateways/compositor.gateway';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PartituraOutput,
-  toPartituraOutput,
-} from '../ports/partitura.output';
+import type { PartituraOutput } from '../ports/partitura.output';
 
 export interface CriarPartituraInput {
   titulo: string;
@@ -56,6 +53,6 @@ export class CriarPartituraInteractor implements CriarPartituraInputBoundary {
     });
 
     const salva = await this.partituraGateway.salvar(partitura);
-    outputBoundary.present(toPartituraOutput(salva));
+    outputBoundary.present(salva);
   }
 }

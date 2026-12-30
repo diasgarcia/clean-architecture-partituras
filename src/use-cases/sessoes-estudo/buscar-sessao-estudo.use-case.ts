@@ -1,10 +1,7 @@
 import { EntityNotFoundError } from '../../entities/errors';
 import type { SessaoEstudoGateway } from '../gateways/sessao-estudo.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type SessaoEstudoOutput,
-  toSessaoEstudoOutput,
-} from '../ports/sessao-estudo.output';
+import type { SessaoEstudoOutput } from '../ports/sessao-estudo.output';
 
 export const BUSCAR_SESSAO_ESTUDO_INPUT_BOUNDARY = Symbol(
   'BUSCAR_SESSAO_ESTUDO_INPUT_BOUNDARY',
@@ -26,11 +23,11 @@ export class BuscarSessaoEstudoInteractor
     id: number,
     outputBoundary: OutputBoundary<SessaoEstudoOutput>,
   ): Promise<void> {
-    const sessao = await this.sessaoGateway.buscarPorId(id);
+    const sessao = await this.sessaoGateway.buscarDetalhePorId(id);
     if (!sessao) {
       throw new EntityNotFoundError('Sessão de estudo não encontrada');
     }
 
-    outputBoundary.present(toSessaoEstudoOutput(sessao));
+    outputBoundary.present(sessao);
   }
 }

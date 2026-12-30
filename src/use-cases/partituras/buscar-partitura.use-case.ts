@@ -1,10 +1,7 @@
 import { EntityNotFoundError } from '../../entities/errors';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PartituraOutput,
-  toPartituraOutput,
-} from '../ports/partitura.output';
+import type { PartituraOutput } from '../ports/partitura.output';
 
 export const BUSCAR_PARTITURA_INPUT_BOUNDARY = Symbol(
   'BUSCAR_PARTITURA_INPUT_BOUNDARY',
@@ -24,11 +21,11 @@ export class BuscarPartituraInteractor implements BuscarPartituraInputBoundary {
     id: number,
     outputBoundary: OutputBoundary<PartituraOutput>,
   ): Promise<void> {
-    const partitura = await this.partituraGateway.buscarPorId(id);
+    const partitura = await this.partituraGateway.buscarDetalhePorId(id);
     if (!partitura) {
       throw new EntityNotFoundError('Partitura não encontrada');
     }
 
-    outputBoundary.present(toPartituraOutput(partitura));
+    outputBoundary.present(partitura);
   }
 }

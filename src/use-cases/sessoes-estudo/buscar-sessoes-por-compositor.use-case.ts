@@ -2,10 +2,7 @@ import { EntityNotFoundError } from '../../entities/errors';
 import type { CompositorGateway } from '../gateways/compositor.gateway';
 import type { SessaoEstudoGateway } from '../gateways/sessao-estudo.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type SessaoEstudoOutput,
-  toSessaoEstudoOutput,
-} from '../ports/sessao-estudo.output';
+import type { SessaoEstudoOutput } from '../ports/sessao-estudo.output';
 
 export const BUSCAR_SESSOES_POR_COMPOSITOR_INPUT_BOUNDARY = Symbol(
   'BUSCAR_SESSOES_POR_COMPOSITOR_INPUT_BOUNDARY',
@@ -36,6 +33,6 @@ export class BuscarSessoesPorCompositorInteractor
     }
 
     const sessoes = await this.sessaoGateway.buscarPorCompositor(compositorId);
-    outputBoundary.present(sessoes.map((item) => toSessaoEstudoOutput(item)));
+    outputBoundary.present(sessoes);
   }
 }

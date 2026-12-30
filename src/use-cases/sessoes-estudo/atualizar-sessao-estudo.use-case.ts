@@ -2,10 +2,7 @@ import { EntityNotFoundError } from '../../entities/errors';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { SessaoEstudoGateway } from '../gateways/sessao-estudo.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type SessaoEstudoOutput,
-  toSessaoEstudoOutput,
-} from '../ports/sessao-estudo.output';
+import type { SessaoEstudoOutput } from '../ports/sessao-estudo.output';
 
 export interface AtualizarSessaoEstudoInput {
   id: number;
@@ -58,6 +55,6 @@ export class AtualizarSessaoEstudoInteractor
     });
 
     const atualizada = await this.sessaoGateway.salvar(sessao);
-    outputBoundary.present(toSessaoEstudoOutput(atualizada));
+    outputBoundary.present(atualizada);
   }
 }

@@ -9,7 +9,6 @@ export interface PartituraProps {
   status: string | null;
   caminhoPdf: string | null;
   compositorId: number;
-  compositorNome?: string | null;
 }
 
 export interface PartituraDados {
@@ -32,7 +31,6 @@ export class Partitura {
     private _status: string | null,
     private _caminhoPdf: string | null,
     private _compositorId: number,
-    public readonly compositorNome: string | null = null,
   ) {}
 
   get titulo(): string {
@@ -69,7 +67,6 @@ export class Partitura {
       validado.status,
       validado.caminhoPdf,
       validado.compositorId,
-      null,
     );
   }
 
@@ -82,7 +79,6 @@ export class Partitura {
       props.status,
       props.caminhoPdf,
       props.compositorId,
-      props.compositorNome ?? null,
     );
   }
 

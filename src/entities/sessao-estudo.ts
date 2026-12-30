@@ -6,8 +6,6 @@ export interface SessaoEstudoProps {
   data: string;
   minutos: number;
   observacoes: string | null;
-  partituraTitulo?: string | null;
-  compositorNome?: string | null;
 }
 
 export interface SessaoEstudoDados {
@@ -26,8 +24,6 @@ export class SessaoEstudo {
     private _data: string,
     private _minutos: number,
     private _observacoes: string | null,
-    public readonly partituraTitulo: string | null = null,
-    public readonly compositorNome: string | null = null,
   ) {}
 
   get partituraId(): number {
@@ -54,8 +50,6 @@ export class SessaoEstudo {
       validado.data,
       validado.minutos,
       validado.observacoes,
-      null,
-      null,
     );
   }
 
@@ -66,8 +60,6 @@ export class SessaoEstudo {
       props.data,
       props.minutos,
       props.observacoes,
-      props.partituraTitulo ?? null,
-      props.compositorNome ?? null,
     );
   }
 

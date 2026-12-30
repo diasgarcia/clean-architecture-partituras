@@ -1,10 +1,7 @@
 import { createPaginationParams } from '../../entities/pagination';
 import type { PartituraGateway } from '../gateways/partitura.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PaginatedPartituraOutput,
-  toPartituraOutput,
-} from '../ports/partitura.output';
+import type { PaginatedPartituraOutput } from '../ports/partitura.output';
 
 export interface ListarPartiturasPaginadoInput {
   page: number;
@@ -34,10 +31,6 @@ export class ListarPartiturasPaginadoInteractor
   ): Promise<void> {
     const params = createPaginationParams(input.page, input.size, input.busca);
     const resultado = await this.partituraGateway.listarPaginado(params);
-
-    outputBoundary.present({
-      conteudo: resultado.conteudo.map((item) => toPartituraOutput(item)),
-      total: resultado.total,
-    });
+    outputBoundary.present(resultado);
   }
 }

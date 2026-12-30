@@ -8,6 +8,7 @@ import type {
 } from '../../entities/pagination';
 import { Partitura } from '../../entities/partitura';
 import type { PartituraGateway } from '../../use-cases/gateways/partitura.gateway';
+import type { PartituraOutput } from '../../use-cases/ports/partitura.output';
 import {
   DRIZZLE_DB,
   type DrizzleDb,
@@ -19,14 +20,14 @@ import { compositoresTable, partiturasTable } from './schema';
 export class PartituraDrizzleGateway implements PartituraGateway {
   constructor(@Inject(DRIZZLE_DB) private readonly db: DrizzleDb) {}
 
-  async listar(): Promise<Partitura[]> {
+  async listar(): Promise<PartituraOutput[]> {
     const rows = await this.baseSelect().orderBy(asc(partiturasTable.id));
-    return rows.map((row) => this.toEntity(row));
+    return rows.map((row) => this.toReadModel(row));
   }
 
   async listarPaginado(
     params: PaginationParams,
-  ): Promise<PaginatedResult<Partitura>> {
+  ): Promise<PaginatedResult<PartituraOutput>> {
     const filtro = params.busca
       ? or(
           ilike(partiturasTable.titulo, `%${params.busca}%`),
@@ -50,17 +51,39 @@ export class PartituraDrizzleGateway implements PartituraGateway {
       .limit(params.size);
 
     return {
-      conteudo: rows.map((row) => this.toEntity(row)),
+      conteudo: rows.map((row) => this.toReadModel(row)),
       total: Number(total),
     };
   }
 
-  async buscarPorId(id: number): Promise<Partitura | null> {
+  async buscarDetalhePorId(id: number): Promise<PartituraOutput | null> {
     const [row] = await this.baseSelect()
       .where(eq(partiturasTable.id, id))
       .limit(1);
 
-    return row ? this.toEntity(row) : null;
+    return row ? this.toReadModel(row) : null;
+  }
+
+  async buscarPorId(id: number): Promise<Partitura | null> {
+    const [row] = await this.db
+      .select()
+      .from(partiturasTable)
+      .where(eq(partiturasTable.id, id))
+      .limit(1);
+
+    if (!row) {
+      return null;
+    }
+
+    return Partitura.reconstituir({
+      id: row.id,
+      titulo: row.titulo,
+      instrumento: row.instrumento,
+      dificuldade: (row.dificuldade as Dificuldade | null) ?? null,
+      status: row.status,
+      caminhoPdf: row.caminhoPdf,
+      compositorId: row.compositorId,
+    });
   }
 
   async existePorId(id: number): Promise<boolean> {
@@ -80,7 +103,7 @@ export class PartituraDrizzleGateway implements PartituraGateway {
     return resultado.rows.length > 0;
   }
 
-  async salvar(partitura: Partitura): Promise<Partitura> {
+  async salvar(partitura: Partitura): Promise<PartituraOutput> {
     let savedId: number;
 
     if (partitura.id === null) {
@@ -114,7 +137,7 @@ export class PartituraDrizzleGateway implements PartituraGateway {
       savedId = atualizada.id;
     }
 
-    const hidratada = await this.buscarPorId(savedId);
+    const hidratada = await this.buscarDetalhePorId(savedId);
     if (!hidratada) {
       throw new Error('Falha ao recarregar partitura salva');
     }
@@ -153,7 +176,7 @@ export class PartituraDrizzleGateway implements PartituraGateway {
       );
   }
 
-  private toEntity(row: {
+  private toReadModel(row: {
     id: number;
     titulo: string;
     instrumento: string | null;
@@ -162,8 +185,8 @@ export class PartituraDrizzleGateway implements PartituraGateway {
     caminhoPdf: string | null;
     compositorId: number;
     compositorNome: string | null;
-  }): Partitura {
-    return Partitura.reconstituir({
+  }): PartituraOutput {
+    return {
       id: row.id,
       titulo: row.titulo,
       instrumento: row.instrumento,
@@ -172,6 +195,6 @@ export class PartituraDrizzleGateway implements PartituraGateway {
       caminhoPdf: row.caminhoPdf,
       compositorId: row.compositorId,
       compositorNome: row.compositorNome,
-    });
+    };
   }
 }

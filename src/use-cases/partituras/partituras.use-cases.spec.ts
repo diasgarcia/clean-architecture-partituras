@@ -15,6 +15,7 @@ function createMocks() {
   const partituraGateway: jest.Mocked<PartituraGateway> = {
     listar: jest.fn(),
     listarPaginado: jest.fn(),
+    buscarDetalhePorId: jest.fn(),
     buscarPorId: jest.fn(),
     existePorId: jest.fn(),
     possuiSessoesVinculadas: jest.fn(),
@@ -74,7 +75,6 @@ describe('Partituras Interactors (Circle 2 — Use Cases)', () => {
         status: 'EM_ESTUDO',
         caminhoPdf: null,
         compositorId: 1,
-        compositorNome: 'Chopin',
       }),
     );
     partituraGateway.possuiSessoesVinculadas.mockResolvedValue(true);

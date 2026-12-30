@@ -14,6 +14,7 @@ function createMocks() {
   const sessaoGateway: jest.Mocked<SessaoEstudoGateway> = {
     listar: jest.fn(),
     listarPaginado: jest.fn(),
+    buscarDetalhePorId: jest.fn(),
     buscarPorId: jest.fn(),
     buscarPorCompositor: jest.fn(),
     totalMinutosPorPartitura: jest.fn(),
@@ -24,6 +25,7 @@ function createMocks() {
   const partituraGateway: jest.Mocked<PartituraGateway> = {
     listar: jest.fn(),
     listarPaginado: jest.fn(),
+    buscarDetalhePorId: jest.fn(),
     buscarPorId: jest.fn(),
     existePorId: jest.fn(),
     possuiSessoesVinculadas: jest.fn(),

@@ -1,10 +1,7 @@
 import { createPaginationParams } from '../../entities/pagination';
 import type { SessaoEstudoGateway } from '../gateways/sessao-estudo.gateway';
 import type { OutputBoundary } from '../ports/output-boundary';
-import {
-  type PaginatedSessaoEstudoOutput,
-  toSessaoEstudoOutput,
-} from '../ports/sessao-estudo.output';
+import type { PaginatedSessaoEstudoOutput } from '../ports/sessao-estudo.output';
 
 export interface ListarSessoesEstudoPaginadoInput {
   page: number;
@@ -34,10 +31,6 @@ export class ListarSessoesEstudoPaginadoInteractor
   ): Promise<void> {
     const params = createPaginationParams(input.page, input.size, input.busca);
     const resultado = await this.sessaoGateway.listarPaginado(params);
-
-    outputBoundary.present({
-      conteudo: resultado.conteudo.map((item) => toSessaoEstudoOutput(item)),
-      total: resultado.total,
-    });
+    outputBoundary.present(resultado);
   }
 }

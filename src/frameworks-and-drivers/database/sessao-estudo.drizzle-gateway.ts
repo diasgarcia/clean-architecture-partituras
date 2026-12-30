@@ -6,6 +6,7 @@ import type {
 } from '../../entities/pagination';
 import { SessaoEstudo } from '../../entities/sessao-estudo';
 import type { SessaoEstudoGateway } from '../../use-cases/gateways/sessao-estudo.gateway';
+import type { SessaoEstudoOutput } from '../../use-cases/ports/sessao-estudo.output';
 import { DRIZZLE_DB, type DrizzleDb } from './database.module';
 import { compositoresTable, partiturasTable, sessoesEstudoTable } from './schema';
 
@@ -13,18 +14,18 @@ import { compositoresTable, partiturasTable, sessoesEstudoTable } from './schema
 export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
   constructor(@Inject(DRIZZLE_DB) private readonly db: DrizzleDb) {}
 
-  async listar(): Promise<SessaoEstudo[]> {
+  async listar(): Promise<SessaoEstudoOutput[]> {
     const rows = await this.baseSelect().orderBy(
       asc(sessoesEstudoTable.data),
       asc(sessoesEstudoTable.id),
     );
 
-    return rows.map((row) => this.toEntity(row));
+    return rows.map((row) => this.toReadModel(row));
   }
 
   async listarPaginado(
     params: PaginationParams,
-  ): Promise<PaginatedResult<SessaoEstudo>> {
+  ): Promise<PaginatedResult<SessaoEstudoOutput>> {
     const filtro = params.busca
       ? ilike(partiturasTable.titulo, `%${params.busca}%`)
       : undefined;
@@ -45,25 +46,47 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
       .limit(params.size);
 
     return {
-      conteudo: rows.map((row) => this.toEntity(row)),
+      conteudo: rows.map((row) => this.toReadModel(row)),
       total: Number(total),
     };
   }
 
-  async buscarPorId(id: number): Promise<SessaoEstudo | null> {
+  async buscarDetalhePorId(id: number): Promise<SessaoEstudoOutput | null> {
     const [row] = await this.baseSelect()
       .where(eq(sessoesEstudoTable.id, id))
       .limit(1);
 
-    return row ? this.toEntity(row) : null;
+    return row ? this.toReadModel(row) : null;
   }
 
-  async buscarPorCompositor(compositorId: number): Promise<SessaoEstudo[]> {
+  async buscarPorId(id: number): Promise<SessaoEstudo | null> {
+    const [row] = await this.db
+      .select()
+      .from(sessoesEstudoTable)
+      .where(eq(sessoesEstudoTable.id, id))
+      .limit(1);
+
+    if (!row) {
+      return null;
+    }
+
+    return SessaoEstudo.reconstituir({
+      id: row.id,
+      partituraId: row.partituraId,
+      data: row.data,
+      minutos: row.minutos,
+      observacoes: row.observacoes,
+    });
+  }
+
+  async buscarPorCompositor(
+    compositorId: number,
+  ): Promise<SessaoEstudoOutput[]> {
     const rows = await this.baseSelect()
       .where(eq(partiturasTable.compositorId, compositorId))
       .orderBy(asc(sessoesEstudoTable.data), asc(sessoesEstudoTable.id));
 
-    return rows.map((row) => this.toEntity(row));
+    return rows.map((row) => this.toReadModel(row));
   }
 
   async totalMinutosPorPartitura(partituraId: number): Promise<number> {
@@ -77,7 +100,7 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
     return Number(row?.total ?? 0);
   }
 
-  async salvar(sessao: SessaoEstudo): Promise<SessaoEstudo> {
+  async salvar(sessao: SessaoEstudo): Promise<SessaoEstudoOutput> {
     let savedId: number;
 
     if (sessao.id === null) {
@@ -107,7 +130,7 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
       savedId = atualizada.id;
     }
 
-    const hidratada = await this.buscarPorId(savedId);
+    const hidratada = await this.buscarDetalhePorId(savedId);
     if (!hidratada) {
       throw new Error('Falha ao recarregar sessão de estudo salva');
     }
@@ -142,7 +165,7 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
       );
   }
 
-  private toEntity(row: {
+  private toReadModel(row: {
     id: number;
     partituraId: number;
     data: string;
@@ -150,8 +173,8 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
     observacoes: string | null;
     partituraTitulo: string | null;
     compositorNome: string | null;
-  }): SessaoEstudo {
-    return SessaoEstudo.reconstituir({
+  }): SessaoEstudoOutput {
+    return {
       id: row.id,
       partituraId: row.partituraId,
       data: row.data,
@@ -159,6 +182,6 @@ export class SessaoEstudoDrizzleGateway implements SessaoEstudoGateway {
       observacoes: row.observacoes,
       partituraTitulo: row.partituraTitulo,
       compositorNome: row.compositorNome,
-    });
+    };
   }
 }
