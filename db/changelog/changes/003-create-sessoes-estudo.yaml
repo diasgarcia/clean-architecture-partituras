@@ -1,0 +1,59 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-sessoes-estudo
+      author: rafael
+      comment: Cria a tabela sessoes_estudo com FK para partituras (feature sessoes-estudo)
+      changes:
+        - createTable:
+            tableName: sessoes_estudo
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_sessoes_estudo
+                    nullable: false
+              - column:
+                  name: partitura_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: data
+                  type: DATE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: minutos
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: observacoes
+                  type: VARCHAR(1000)
+                  constraints:
+                    nullable: true
+        - addForeignKeyConstraint:
+            baseTableName: sessoes_estudo
+            baseColumnNames: partitura_id
+            constraintName: fk_sessoes_estudo_partitura
+            referencedTableName: partituras
+            referencedColumnNames: id
+            onDelete: RESTRICT
+        - createIndex:
+            indexName: idx_sessoes_estudo_partitura_id
+            tableName: sessoes_estudo
+            columns:
+              - column:
+                  name: partitura_id
+        - createIndex:
+            indexName: idx_sessoes_estudo_data
+            tableName: sessoes_estudo
+            columns:
+              - column:
+                  name: data
+      rollback:
+        - dropTable:
+            tableName: sessoes_estudo

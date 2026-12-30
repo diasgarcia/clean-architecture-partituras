@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - include:
+      file: changes/001-create-compositores.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002-create-partituras.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/003-create-sessoes-estudo.yaml
+      relativeToChangelogFile: true

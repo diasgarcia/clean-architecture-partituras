@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: partituras-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-partituras}
+      POSTGRES_USER: ${DB_USER:-partituras}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-partituras}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - partituras_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-partituras} -d ${DB_NAME:-partituras}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  liquibase:
+    image: liquibase/liquibase:4.31
+    container_name: partituras-liquibase
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./db/changelog:/liquibase/changelog:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-partituras}
+      LIQUIBASE_COMMAND_USERNAME: ${DB_USER:-partituras}
+      LIQUIBASE_COMMAND_PASSWORD: ${DB_PASSWORD:-partituras}
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog/db.changelog-master.yaml
+    command: ["update"]
+
+volumes:
+  partituras_pgdata:
