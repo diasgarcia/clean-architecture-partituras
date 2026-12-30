@@ -9,7 +9,7 @@ API REST em **TypeScript + NestJS + Drizzle ORM + PostgreSQL + Liquibase (YAML)*
 ## Pontos fortes desta abordagem ("100% de livro")
 
 - **Isolamento máximo de framework e drivers:** os **3 círculos internos** (`entities/`, `use-cases/` e `interface-adapters/`) são **100% TypeScript puro** — não importam NestJS, Swagger, `class-validator`, Drizzle nem `pg`.
-- **Regra da Dependência estrita:** toda seta aponta exclusivamente para dentro (`main → frameworks-and-drivers → interface-adapters → use-cases → entities`), verificada automaticamente em [src/architecture.spec.ts](src/architecture.spec.ts).
+- **Regra da Dependência estrita:** toda dependência aponta exclusivamente de círculos externos para qualquer círculo interno (nunca de dentro para fora), verificada via AST TypeScript em [src/architecture.spec.ts](src/architecture.spec.ts).
 - **1 Interactor por caso de uso (SRP puro):** cada ação (`CriarPartituraInteractor`, `ExcluirCompositorInteractor`, `CalcularTotalMinutosPartituraInteractor`…) é pequena, focada e tem seu próprio `InputBoundary`.
 - **Múltiplas entradas e saídas sem tocar no núcleo:** como os casos de uso falam com `OutputBoundary` (Presenters) e o `AdapterController` não conhece HTTP, plugar uma CLI, worker de fila, gRPC ou trocar NestJS por Fastify exige mexer apenas em `frameworks-and-drivers/` e `main/`.
 
