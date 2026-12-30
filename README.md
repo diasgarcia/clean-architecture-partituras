@@ -34,17 +34,25 @@ src/
 └── architecture.spec.ts      # Teste automatizado que garante a Regra da Dependência em todo `npm test`
 ```
 
-### Regra da Dependência (verificada em `src/architecture.spec.ts`)
+### Regra da Dependência (verificada via AST TypeScript em `src/architecture.spec.ts`)
+
+Qualquer círculo externo pode depender de **qualquer círculo mais interno** (não apenas do vizinho imediato — por exemplo, `frameworks-and-drivers/database/` implementa interfaces de `use-cases/gateways/` e reconstitui `entities/` diretamente), mas **nunca** o contrário:
 
 ```text
-main ──▶ frameworks-and-drivers ──▶ interface-adapters ──▶ use-cases ──▶ entities
+main (Composition Root)
+  └──▶ frameworks-and-drivers (web / database)
+         ├──▶ interface-adapters (controllers / presenters)
+         ├──▶ use-cases (interactors / boundaries / gateways)
+         └──▶ entities (regras de negócio puras)
 ```
 
 - **Círculo 1 (`entities/`):** entidades ricas com invariantes protegidas (`Compositor`, `Partitura`, `SessaoEstudo`, `Dificuldade`), erros de domínio e paginação. Zero dependências externas.
 - **Círculo 2 (`use-cases/`):** 20 Interactors individuais, cada um implementando seu **Input Boundary**, acessando dados via **Gateway Interfaces** e entregando resultados via **Output Boundary**. Zero NestJS ou Drizzle.
 - **Círculo 3 (`interface-adapters/`):** **Presenters** (implementam `OutputBoundary` e montam `ViewModel`) e **Adapter Controllers** puros (sem decorators HTTP). Zero NestJS ou Drizzle.
-- **Círculo 4 (`frameworks-and-drivers/`):** detalhes substituíveis — controladores NestJS/HTTP + DTOs de validação/Swagger (`web/`) e gateways Drizzle/Postgres (`database/`).
+- **Círculo 4 (`frameworks-and-drivers/`):** detalhes substituíveis — controladores NestJS/HTTP + DTOs de validação/Swagger (`web/`) e gateways Drizzle/Postgres (`database/`), isolados entre si.
 - **Main Component (`main/`):** único lugar que conhece todas as camadas para instanciar os Interactors e injetar os adapters via `useFactory`.
+
+> **Decisão de implementação sobre `OutputBoundary` / `Presenter`:** em vez de injetar um `Presenter` com estado no construtor de um Interactor singleton (o que causaria *race condition* entre requisições HTTP simultâneas em Node.js/NestJS), o `AdapterController` instancia o `Presenter` por requisição e o passa via `execute(input, outputBoundary)`, preservando a mesma inversão de dependência com segurança de concorrência.
 
 ---
 
