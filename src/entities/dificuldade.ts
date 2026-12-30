@@ -1,0 +1,5 @@
+export enum Dificuldade {
+  INICIANTE = 'INICIANTE',
+  INTERMEDIARIO = 'INTERMEDIARIO',
+  AVANCADO = 'AVANCADO',
+}
