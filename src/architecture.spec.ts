@@ -1,9 +1,14 @@
 import * as fs from 'node:fs';
+import { builtinModules } from 'node:module';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 
 const SRC_DIR = __dirname;
 const PROJECT_ROOT = path.resolve(SRC_DIR, '..');
+const NODE_BUILTINS = new Set([
+  ...builtinModules,
+  ...builtinModules.map((mod) => `node:${mod}`),
+]);
 
 function loadCompilerOptions(): ts.CompilerOptions {
   const tsconfigPath = path.join(PROJECT_ROOT, 'tsconfig.json');
@@ -81,10 +86,19 @@ function extractModuleSpecifiers(filePath: string): string[] {
   return specifiers;
 }
 
+type ResolvedImportTarget =
+  | { kind: 'external'; specifier: string }
+  | { kind: 'internal'; relativePath: string; circle: string }
+  | { kind: 'unresolved'; specifier: string };
+
 function resolveImportTarget(
   filePath: string,
   specifier: string,
-): { isExternal: boolean; relativePath: string | null; circle: string | null } {
+): ResolvedImportTarget {
+  if (NODE_BUILTINS.has(specifier)) {
+    return { kind: 'external', specifier };
+  }
+
   const resolved = ts.resolveModuleName(
     specifier,
     filePath,
@@ -92,43 +106,24 @@ function resolveImportTarget(
     ts.sys,
   );
 
-  if (resolved.resolvedModule) {
-    if (resolved.resolvedModule.isExternalLibraryImport) {
-      return {
-        isExternal: true,
-        relativePath: null,
-        circle: `EXTERNAL:${specifier}`,
-      };
-    }
-
-    const relativePath = path
-      .relative(SRC_DIR, resolved.resolvedModule.resolvedFileName)
-      .replace(/\\/g, '/');
-    return {
-      isExternal: false,
-      relativePath,
-      circle: relativePath.startsWith('..')
-        ? `OUTSIDE_SRC:${relativePath}`
-        : (relativePath.split('/')[0] ?? null),
-    };
+  if (!resolved.resolvedModule) {
+    return { kind: 'unresolved', specifier };
   }
 
-  if (specifier.startsWith('.')) {
-    const abs = path.resolve(path.dirname(filePath), specifier);
-    const relativePath = path.relative(SRC_DIR, abs).replace(/\\/g, '/');
-    return {
-      isExternal: false,
-      relativePath,
-      circle: relativePath.startsWith('..')
-        ? `OUTSIDE_SRC:${relativePath}`
-        : (relativePath.split('/')[0] ?? null),
-    };
+  if (resolved.resolvedModule.isExternalLibraryImport) {
+    return { kind: 'external', specifier };
   }
+
+  const relativePath = path
+    .relative(SRC_DIR, resolved.resolvedModule.resolvedFileName)
+    .replace(/\\/g, '/');
 
   return {
-    isExternal: true,
-    relativePath: null,
-    circle: `EXTERNAL:${specifier}`,
+    kind: 'internal',
+    relativePath,
+    circle: relativePath.startsWith('..')
+      ? `OUTSIDE_SRC:${relativePath}`
+      : (relativePath.split('/')[0] ?? ''),
   };
 }
 
@@ -142,8 +137,10 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
-        if (target.isExternal || target.circle !== 'entities') {
-          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+        if (target.kind !== 'internal' || target.circle !== 'entities') {
+          violations.push(
+            `${path.relative(SRC_DIR, file)} -> ${imp} (${target.kind})`,
+          );
         }
       }
     }
@@ -162,8 +159,10 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
-        if (target.isExternal || !target.circle || !allowed.has(target.circle)) {
-          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+        if (target.kind !== 'internal' || !allowed.has(target.circle)) {
+          violations.push(
+            `${path.relative(SRC_DIR, file)} -> ${imp} (${target.kind})`,
+          );
         }
       }
     }
@@ -182,8 +181,10 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
-        if (target.isExternal || !target.circle || !allowed.has(target.circle)) {
-          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+        if (target.kind !== 'internal' || !allowed.has(target.circle)) {
+          violations.push(
+            `${path.relative(SRC_DIR, file)} -> ${imp} (${target.kind})`,
+          );
         }
       }
     }
@@ -192,7 +193,7 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
     expect(violations).toEqual([]);
   });
 
-  it('Círculo 4 (frameworks-and-drivers/) só pode depender de libs externas e dos Círculos 1 a 4 (nunca main/ ou fora de src/)', () => {
+  it('Círculo 4 (frameworks-and-drivers/) só pode depender de libs externas resolvidas e dos Círculos 1 a 4 (nunca main/ ou não resolvidos)', () => {
     // Arrange
     const files = collectSourceFiles(
       path.join(SRC_DIR, 'frameworks-and-drivers'),
@@ -210,10 +211,12 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
         if (
-          !target.isExternal &&
-          (!target.circle || !allowedCircles.has(target.circle))
+          target.kind === 'unresolved' ||
+          (target.kind === 'internal' && !allowedCircles.has(target.circle))
         ) {
-          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+          violations.push(
+            `${path.relative(SRC_DIR, file)} -> ${imp} (${target.kind})`,
+          );
         }
       }
     }
@@ -233,7 +236,10 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
-        if (target.relativePath?.startsWith('frameworks-and-drivers/database/')) {
+        if (
+          target.kind === 'internal' &&
+          target.relativePath.startsWith('frameworks-and-drivers/database/')
+        ) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -255,8 +261,9 @@ describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)',
       for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveImportTarget(file, imp);
         if (
-          target.relativePath?.startsWith('frameworks-and-drivers/web/') ||
-          target.relativePath?.startsWith('interface-adapters/')
+          target.kind === 'internal' &&
+          (target.relativePath.startsWith('frameworks-and-drivers/web/') ||
+            target.relativePath.startsWith('interface-adapters/'))
         ) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
