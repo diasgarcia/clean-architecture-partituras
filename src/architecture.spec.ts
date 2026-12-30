@@ -1,9 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as ts from 'typescript';
 
 const SRC_DIR = __dirname;
-const IMPORT_REGEX =
-  /(?:(?:import|export)\s+(?:[^'"]*?\s+from\s+)?|require\s*\(\s*|import\s*\(\s*)['"]([^'"]+)['"]/g;
 
 function collectSourceFiles(dir: string): string[] {
   const results: string[] = [];
@@ -18,14 +17,46 @@ function collectSourceFiles(dir: string): string[] {
   return results;
 }
 
-function extractImports(filePath: string): string[] {
+function extractModuleSpecifiers(filePath: string): string[] {
   const content = fs.readFileSync(filePath, 'utf8');
-  const imports: string[] = [];
-  let match: RegExpExecArray | null;
-  while ((match = IMPORT_REGEX.exec(content)) !== null) {
-    imports.push(match[1]);
-  }
-  return imports;
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    content,
+    ts.ScriptTarget.ES2022,
+    true,
+  );
+  const specifiers: string[] = [];
+
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      specifiers.push(node.moduleSpecifier.text);
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference) &&
+      ts.isStringLiteral(node.moduleReference.expression)
+    ) {
+      specifiers.push(node.moduleReference.expression.text);
+    } else if (ts.isCallExpression(node) && node.arguments.length > 0) {
+      const firstArg = node.arguments[0];
+      const isRequire =
+        ts.isIdentifier(node.expression) && node.expression.text === 'require';
+      const isDynamicImport =
+        node.expression.kind === ts.SyntaxKind.ImportKeyword;
+
+      if ((isRequire || isDynamicImport) && ts.isStringLiteral(firstArg)) {
+        specifiers.push(firstArg.text);
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+  return specifiers;
 }
 
 function resolveRelativePath(filePath: string, specifier: string): string | null {
@@ -44,7 +75,7 @@ function resolveCircle(filePath: string, specifier: string): string | null {
   return relative?.split('/')[0] ?? null;
 }
 
-describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
+describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
   it('Círculo 1 (entities/) não pode depender de nenhuma outra camada nem de bibliotecas externas', () => {
     // Arrange
     const files = collectSourceFiles(path.join(SRC_DIR, 'entities'));
@@ -52,7 +83,7 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveCircle(file, imp);
         if (target !== 'entities') {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
@@ -72,7 +103,7 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveCircle(file, imp);
         if (!target || !allowed.has(target)) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
@@ -92,7 +123,7 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveCircle(file, imp);
         if (!target || !allowed.has(target)) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
@@ -104,18 +135,25 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
     expect(violations).toEqual([]);
   });
 
-  it('Círculo 4 (frameworks-and-drivers/) nunca pode importar main/', () => {
+  it('Círculo 4 (frameworks-and-drivers/) só pode depender de libs externas e dos Círculos 1 a 4 (nunca main/ ou fora de src/)', () => {
     // Arrange
     const files = collectSourceFiles(
       path.join(SRC_DIR, 'frameworks-and-drivers'),
     );
+    const allowedCircles = new Set([
+      'entities',
+      'use-cases',
+      'interface-adapters',
+      'frameworks-and-drivers',
+    ]);
     const violations: string[] = [];
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const target = resolveCircle(file, imp);
-        if (target === 'main') {
+        const isExternal = target?.startsWith('EXTERNAL:') ?? false;
+        if (!isExternal && (!target || !allowedCircles.has(target))) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -134,7 +172,7 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const relative = resolveRelativePath(file, imp);
         if (relative?.startsWith('frameworks-and-drivers/database/')) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
@@ -155,7 +193,7 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
 
     // Act
     for (const file of files) {
-      for (const imp of extractImports(file)) {
+      for (const imp of extractModuleSpecifiers(file)) {
         const relative = resolveRelativePath(file, imp);
         if (
           relative?.startsWith('frameworks-and-drivers/web/') ||
