@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const SRC_DIR = __dirname;
-const IMPORT_REGEX = /(?:from|import)\s+['"]([^'"]+)['"]/g;
+const IMPORT_REGEX =
+  /(?:(?:import|export)\s+(?:[^'"]*?\s+from\s+)?|require\s*\(\s*|import\s*\(\s*)['"]([^'"]+)['"]/g;
 
 function collectSourceFiles(dir: string): string[] {
   const results: string[] = [];
