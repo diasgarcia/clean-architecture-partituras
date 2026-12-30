@@ -28,13 +28,20 @@ function extractImports(filePath: string): string[] {
   return imports;
 }
 
+function resolveRelativePath(filePath: string, specifier: string): string | null {
+  if (!specifier.startsWith('.')) {
+    return null;
+  }
+  const resolved = path.resolve(path.dirname(filePath), specifier);
+  return path.relative(SRC_DIR, resolved).replace(/\\/g, '/');
+}
+
 function resolveCircle(filePath: string, specifier: string): string | null {
   if (!specifier.startsWith('.')) {
     return `EXTERNAL:${specifier}`;
   }
-  const resolved = path.resolve(path.dirname(filePath), specifier);
-  const relative = path.relative(SRC_DIR, resolved).replace(/\\/g, '/');
-  return relative.split('/')[0] ?? null;
+  const relative = resolveRelativePath(filePath, specifier);
+  return relative?.split('/')[0] ?? null;
 }
 
 describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
@@ -109,6 +116,51 @@ describe('Clean Architecture — The Dependency Rule (4 Círculos)', () => {
       for (const imp of extractImports(file)) {
         const target = resolveCircle(file, imp);
         if (target === 'main') {
+          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+        }
+      }
+    }
+
+    // Assert
+    expect(violations).toEqual([]);
+  });
+
+  it('Círculo 4: web/ nunca pode importar database/ (HTTP não acessa banco diretamente)', () => {
+    // Arrange
+    const files = collectSourceFiles(
+      path.join(SRC_DIR, 'frameworks-and-drivers', 'web'),
+    );
+    const violations: string[] = [];
+
+    // Act
+    for (const file of files) {
+      for (const imp of extractImports(file)) {
+        const relative = resolveRelativePath(file, imp);
+        if (relative?.startsWith('frameworks-and-drivers/database/')) {
+          violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
+        }
+      }
+    }
+
+    // Assert
+    expect(violations).toEqual([]);
+  });
+
+  it('Círculo 4: database/ nunca pode importar web/ nem interface-adapters/', () => {
+    // Arrange
+    const files = collectSourceFiles(
+      path.join(SRC_DIR, 'frameworks-and-drivers', 'database'),
+    );
+    const violations: string[] = [];
+
+    // Act
+    for (const file of files) {
+      for (const imp of extractImports(file)) {
+        const relative = resolveRelativePath(file, imp);
+        if (
+          relative?.startsWith('frameworks-and-drivers/web/') ||
+          relative?.startsWith('interface-adapters/')
+        ) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
