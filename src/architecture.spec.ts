@@ -3,6 +3,22 @@ import * as path from 'node:path';
 import * as ts from 'typescript';
 
 const SRC_DIR = __dirname;
+const PROJECT_ROOT = path.resolve(SRC_DIR, '..');
+
+function loadCompilerOptions(): ts.CompilerOptions {
+  const tsconfigPath = path.join(PROJECT_ROOT, 'tsconfig.json');
+  const configFile = ts.readConfigFile(tsconfigPath, (p) =>
+    fs.readFileSync(p, 'utf8'),
+  );
+  const parsed = ts.parseJsonConfigFileContent(
+    configFile.config,
+    ts.sys,
+    PROJECT_ROOT,
+  );
+  return parsed.options;
+}
+
+const COMPILER_OPTIONS = loadCompilerOptions();
 
 function collectSourceFiles(dir: string): string[] {
   const results: string[] = [];
@@ -40,6 +56,12 @@ function extractModuleSpecifiers(filePath: string): string[] {
       ts.isStringLiteral(node.moduleReference.expression)
     ) {
       specifiers.push(node.moduleReference.expression.text);
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteral(node.argument.literal)
+    ) {
+      specifiers.push(node.argument.literal.text);
     } else if (ts.isCallExpression(node) && node.arguments.length > 0) {
       const firstArg = node.arguments[0];
       const isRequire =
@@ -59,23 +81,58 @@ function extractModuleSpecifiers(filePath: string): string[] {
   return specifiers;
 }
 
-function resolveRelativePath(filePath: string, specifier: string): string | null {
-  if (!specifier.startsWith('.')) {
-    return null;
+function resolveImportTarget(
+  filePath: string,
+  specifier: string,
+): { isExternal: boolean; relativePath: string | null; circle: string | null } {
+  const resolved = ts.resolveModuleName(
+    specifier,
+    filePath,
+    COMPILER_OPTIONS,
+    ts.sys,
+  );
+
+  if (resolved.resolvedModule) {
+    if (resolved.resolvedModule.isExternalLibraryImport) {
+      return {
+        isExternal: true,
+        relativePath: null,
+        circle: `EXTERNAL:${specifier}`,
+      };
+    }
+
+    const relativePath = path
+      .relative(SRC_DIR, resolved.resolvedModule.resolvedFileName)
+      .replace(/\\/g, '/');
+    return {
+      isExternal: false,
+      relativePath,
+      circle: relativePath.startsWith('..')
+        ? `OUTSIDE_SRC:${relativePath}`
+        : (relativePath.split('/')[0] ?? null),
+    };
   }
-  const resolved = path.resolve(path.dirname(filePath), specifier);
-  return path.relative(SRC_DIR, resolved).replace(/\\/g, '/');
+
+  if (specifier.startsWith('.')) {
+    const abs = path.resolve(path.dirname(filePath), specifier);
+    const relativePath = path.relative(SRC_DIR, abs).replace(/\\/g, '/');
+    return {
+      isExternal: false,
+      relativePath,
+      circle: relativePath.startsWith('..')
+        ? `OUTSIDE_SRC:${relativePath}`
+        : (relativePath.split('/')[0] ?? null),
+    };
+  }
+
+  return {
+    isExternal: true,
+    relativePath: null,
+    circle: `EXTERNAL:${specifier}`,
+  };
 }
 
-function resolveCircle(filePath: string, specifier: string): string | null {
-  if (!specifier.startsWith('.')) {
-    return `EXTERNAL:${specifier}`;
-  }
-  const relative = resolveRelativePath(filePath, specifier);
-  return relative?.split('/')[0] ?? null;
-}
-
-describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
+describe('Clean Architecture — The Dependency Rule (AST + tsconfig resolver)', () => {
   it('Círculo 1 (entities/) não pode depender de nenhuma outra camada nem de bibliotecas externas', () => {
     // Arrange
     const files = collectSourceFiles(path.join(SRC_DIR, 'entities'));
@@ -84,8 +141,8 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const target = resolveCircle(file, imp);
-        if (target !== 'entities') {
+        const target = resolveImportTarget(file, imp);
+        if (target.isExternal || target.circle !== 'entities') {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -104,8 +161,8 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const target = resolveCircle(file, imp);
-        if (!target || !allowed.has(target)) {
+        const target = resolveImportTarget(file, imp);
+        if (target.isExternal || !target.circle || !allowed.has(target.circle)) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -124,8 +181,8 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const target = resolveCircle(file, imp);
-        if (!target || !allowed.has(target)) {
+        const target = resolveImportTarget(file, imp);
+        if (target.isExternal || !target.circle || !allowed.has(target.circle)) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -151,9 +208,11 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const target = resolveCircle(file, imp);
-        const isExternal = target?.startsWith('EXTERNAL:') ?? false;
-        if (!isExternal && (!target || !allowedCircles.has(target))) {
+        const target = resolveImportTarget(file, imp);
+        if (
+          !target.isExternal &&
+          (!target.circle || !allowedCircles.has(target.circle))
+        ) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -173,8 +232,8 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const relative = resolveRelativePath(file, imp);
-        if (relative?.startsWith('frameworks-and-drivers/database/')) {
+        const target = resolveImportTarget(file, imp);
+        if (target.relativePath?.startsWith('frameworks-and-drivers/database/')) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
       }
@@ -194,10 +253,10 @@ describe('Clean Architecture — The Dependency Rule (AST TypeScript)', () => {
     // Act
     for (const file of files) {
       for (const imp of extractModuleSpecifiers(file)) {
-        const relative = resolveRelativePath(file, imp);
+        const target = resolveImportTarget(file, imp);
         if (
-          relative?.startsWith('frameworks-and-drivers/web/') ||
-          relative?.startsWith('interface-adapters/')
+          target.relativePath?.startsWith('frameworks-and-drivers/web/') ||
+          target.relativePath?.startsWith('interface-adapters/')
         ) {
           violations.push(`${path.relative(SRC_DIR, file)} -> ${imp}`);
         }
