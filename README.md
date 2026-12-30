@@ -16,7 +16,7 @@ API REST em **TypeScript + NestJS + Drizzle ORM + PostgreSQL + Liquibase (YAML)*
 ## Trade-offs e custos reais
 
 - **Boilerplate alto em CRUDs simples:** exige mais arquivos e mapeamentos (`Request DTO → AdapterController → InputBoundary → Interactor → OutputBoundary → Presenter → ViewModel`).
-- **Composition Root verboso:** sem `@Injectable()` nos Interactors, o [src/main/app.module.ts](src/main/app.module.ts) concentra toda a cola (`useFactory`) — mais de 260 linhas apenas para 3 tabelas.
+- **Composition Root verboso:** sem `@Injectable()` nos Interactors, o [src/main/app.module.ts](src/main/app.module.ts) concentra toda a cola (`useFactory`) — 364 linhas apenas para 3 tabelas.
 - **Arquivos espalhados por camada:** alterar uma única feature (ex.: adicionar um campo em `Partitura`) toca arquivos distribuídos em 5 pastas diferentes.
 - **Quando vale a pena:** sistemas grandes, críticos e de vida longa (anos), com regras complexas e múltiplas interfaces de entrega; para a maioria das APIs menores/CRUDs, o formato de `package-by-feature-partituras` costuma ter melhor custo-benefício.
 
